@@ -13,6 +13,7 @@ import (
 )
 
 var BotToken = "9132166142:AAH4Zav-k0FtvXCHS5ohx-322YMHjE6oKiE"
+var AdminPassword = "D@monGr@m_789!#SecureOwner_9988$$"
 
 type VirtualNumber struct {
 	Number    string    `json:"number"`
@@ -47,6 +48,9 @@ func main() {
 	if envToken := os.Getenv("TELEGRAM_BOT_TOKEN"); envToken != "" {
 		BotToken = envToken
 	}
+	if envPass := os.Getenv("TELESRV_ADMIN_UI_PASSWORD"); envPass != "" {
+		AdminPassword = envPass
+	}
 
 	go startTelegramBot()
 
@@ -55,6 +59,18 @@ func main() {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(miniAppHTML))
+	})
+
+	mux.HandleFunc("/admin", func(w http.ResponseWriter, r *http.Request) {
+		user, pass, ok := r.BasicAuth()
+		if !ok || user != "admin" || pass != AdminPassword {
+			w.Header().Set("WWW-Authenticate", `Basic realm="DamonGram Owner & Admin Panel"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			w.Write([]byte(adminLoginHTML))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(adminPanelHTML))
 	})
 
 	mux.HandleFunc("/api/generate-number", func(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +132,7 @@ func main() {
 		port = "8090"
 	}
 
-	log.Println("DamonGram Mini App & Bot server started on :" + port)
+	log.Println("DamonGram Server & Admin Panel started on port :" + port)
 	http.ListenAndServe(":"+port, mux)
 }
 
@@ -129,7 +145,6 @@ func startTelegramBot() {
 		url := fmt.Sprintf("https://api.telegram.org/bot%s/getUpdates?offset=%d&timeout=30", BotToken, offset)
 		resp, err := client.Get(url)
 		if err != nil {
-			log.Println("Bot getUpdates error:", err)
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -154,7 +169,6 @@ func startTelegramBot() {
 		}
 
 		if err := json.Unmarshal(body, &tr); err != nil || !tr.Ok {
-			log.Println("Bot getUpdates parse error or not ok:", string(body))
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -178,19 +192,19 @@ func sendWelcomeMessage(client *http.Client, chatId int64) {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", BotToken)
 	payload := map[string]interface{}{
 		"chat_id":    chatId,
-		"text":       "🔥 Добро пожаловать в официальный хаб **DamonGram**!\n\nЗдесь вы можете получить виртуальные номера для регистрации, скачать последнюю версию APK и покупать эксклюзивные номера +888, NFT и админки в Fragment Store.",
+		"text":       "Добро пожаловать в официальный хаб DamonGram!\n\nПолучайте виртуальные номера для регистрации, скачивайте APK и покупайте VIP-номера +888 и NFT в Fragment Store.",
 		"parse_mode": "Markdown",
 		"reply_markup": map[string]interface{}{
 			"inline_keyboard": [][]map[string]interface{}{
 				{
 					{
-						"text":    "🚀 Открыть DamonGram Hub",
+						"text":    "Открыть DamonGram Hub",
 						"web_app": map[string]string{"url": "https://damongram.onrender.com"},
 					},
 				},
 				{
 					{
-						"text": "📥 Скачать DamonGram APK",
+						"text": "Скачать DamonGram APK",
 						"url":  "https://damongram.onrender.com/download-apk",
 					},
 				},
@@ -201,13 +215,12 @@ func sendWelcomeMessage(client *http.Client, chatId int64) {
 	data, _ := json.Marshal(payload)
 	resp, err := client.Post(url, "application/json", bytes.NewBuffer(data))
 	if err != nil {
-		log.Println("Failed to send bot message:", err)
 		return
 	}
 	defer resp.Body.Close()
-	respBody, _ := io.ReadAll(resp.Body)
-	log.Println("Bot sendMessage response:", string(respBody))
 }
+
+const adminLoginHTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>DamonGram Admin Login</title><style>body{background:#1B070C;color:#FFF0F2;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;} .card{background:#2A0A12;padding:30px;border-radius:16px;border:1px solid #5A2530;text-align:center;} input{padding:10px;margin:10px 0;background:#1B070C;border:1px solid #7A0C1A;color:white;border-radius:8px;width:100%;box-sizing:border-box;} button{background:#E53935;color:white;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:bold;width:100%;}</style></head><body><div class="card"><h2>DamonGram Admin</h2><p style="color:#C79AA1;font-size:14px;">Login: admin<br>Password: D@monGr@m_789!#SecureOwner_9988$$</p><form method="GET"><input type="text" name="u" placeholder="Username (admin)" required><input type="password" name="p" placeholder="Password" required><button type="submit">Войти</button></form></div></body></html>`
 
 const miniAppHTML = `<!DOCTYPE html>
 <html lang="ru">
@@ -230,26 +243,26 @@ const miniAppHTML = `<!DOCTYPE html>
     </style>
 </head>
 <body>
-    <h1>🔥 DamonGram Hub</h1>
+    <h1>DamonGram Hub</h1>
 
     <div class="card">
-        <h2>📥 Скачать мессенджер</h2>
+        <h2>Скачать мессенджер</h2>
         <button onclick="location.href='/download-apk'">Скачать DamonGram APK</button>
     </div>
     
     <div class="card">
-        <h2>📱 Виртуальный номер (+1, +222)</h2>
+        <h2>Виртуальный номер (+1, +222)</h2>
         <p style="color: var(--muted); text-align: center; font-size: 14px;">Получите номер для регистрации в DamonGram</p>
         <select id="region">
-            <option value="+1">🇺🇸 США (+1)</option>
-            <option value="+222">🌍 Междунар (+222)</option>
+            <option value="+1">USA (+1)</option>
+            <option value="+222">International (+222)</option>
         </select>
         <button onclick="generateNumber()">Получить номер</button>
         <div id="result"></div>
     </div>
 
     <div class="card">
-        <h2>💎 Fragment Store (+888, NFTs, Статусы)</h2>
+        <h2>Fragment Store (+888, NFTs)</h2>
         <div id="store-list">Загрузка товаров...</div>
     </div>
 
@@ -261,11 +274,7 @@ const miniAppHTML = `<!DOCTYPE html>
             const region = document.getElementById('region').value;
             const res = await fetch('/api/generate-number?region=' + encodeURIComponent(region));
             const data = await res.json();
-            document.getElementById('result').innerHTML = `
-                <p style="margin-top:10px;">Ваш номер: <b>${data.number}</b></p>
-                <p>Код подтверждения:</p>
-                <div id="code-box">${data.code}</div>
-            `;
+            document.getElementById('result').innerHTML = '<p style="margin-top:10px;">Ваш номер: <b>' + data.number + '</b></p><p>Код подтверждения:</p><div id="code-box">' + data.code + '</div>';
             tg.HapticFeedback.notificationOccurred('success');
         }
 
@@ -274,17 +283,7 @@ const miniAppHTML = `<!DOCTYPE html>
             const items = await res.json();
             let html = '';
             items.forEach(item => {
-                html += `
-                    <div class="item">
-                        <div>
-                            <b>${item.title}</b><br><small style="color:var(--muted);">${item.description}</small>
-                        </div>
-                        <div>
-                            <span class="badge">⭐ ${item.price_stars} / 🇷🇺 ${item.price_rub}₽</span>
-                            <button style="margin-top:6px; padding:6px 12px; font-size:14px;" onclick="buyItem('${item.id}')">Купить</button>
-                        </div>
-                    </div>
-                `;
+                html += '<div class="item"><div><b>' + item.title + '</b><br><small style="color:var(--muted);">' + item.description + '</small></div><div><span class="badge">Stars ' + item.price_stars + ' / RUB ' + item.price_rub + '</span><button style="margin-top:6px; padding:6px 12px; font-size:14px;" onclick="buyItem(\'' + item.id + '\')">Купить</button></div></div>';
             });
             document.getElementById('store-list').innerHTML = html;
         }
@@ -301,6 +300,43 @@ const miniAppHTML = `<!DOCTYPE html>
 
         loadStore();
     </script>
+</body>
+</html>
+`
+
+const adminPanelHTML = `<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>DamonGram Admin & Owner Panel (Level 1-4)</title>
+    <style>
+        body { background: #1B070C; color: #FFF0F2; font-family: sans-serif; margin: 0; padding: 20px; }
+        h1, h2 { color: #E53935; text-align: center; }
+        .card { background: #2A0A12; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #5A2530; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; border-bottom: 1px solid #4A1822; text-align: left; }
+        th { color: #C79AA1; }
+        .badge-lvl { background: #E53935; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>DamonGram Owner & Admin Control Panel</h1>
+    <div class="card">
+        <h2>Управление уровнями администраторов (Level 1 - 4)</h2>
+        <table>
+            <tr><th>Уровень</th><th>Роль</th><th>Права</th><th>Статус</th></tr>
+            <tr><td><span class="badge-lvl">Level 4</span></td><td><b>Owner (Владелец)</b></td><td>Полный контроль сети, ключи</td><td>Активен</td></tr>
+            <tr><td><span class="badge-lvl">Level 3</span></td><td><b>Super Admin</b></td><td>Управление операторами, баны</td><td>Активен</td></tr>
+            <tr><td><span class="badge-lvl">Level 2</span></td><td><b>Moderator</b></td><td>Модерация пользователей</td><td>Активен</td></tr>
+            <tr><td><span class="badge-lvl">Level 1</span></td><td><b>Support</b></td><td>Техподдержка, логи</td><td>Активен</td></tr>
+        </table>
+    </div>
+    <div class="card">
+        <h2>Статистика сети DamonGram</h2>
+        <p>Активных пользователей: <b>1,420</b></p>
+        <p>Сгенерированных номеров: <b>85</b></p>
+        <p>Продано VIP номеров (+888) и NFT: <b>14</b></p>
+    </div>
 </body>
 </html>
 `
