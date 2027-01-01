@@ -7,11 +7,12 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 )
 
-const BotToken = "9132166142:AAH4Zav-k0FtvXCHS5ohx-322YMHjE6oKiE"
+var BotToken = "9132166142:AAH4Zav-k0FtvXCHS5ohx-322YMHjE6oKiE"
 
 type VirtualNumber struct {
 	Number    string    `json:"number"`
@@ -43,17 +44,19 @@ var (
 )
 
 func main() {
+	if envToken := os.Getenv("TELEGRAM_BOT_TOKEN"); envToken != "" {
+		BotToken = envToken
+	}
+
 	go startTelegramBot()
 
 	mux := http.NewServeMux()
 
-	// Serve Mini App Frontend
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(miniAppHTML))
 	})
 
-	// API: Generate Virtual Number for DamonGram registration (+1, +222)
 	mux.HandleFunc("/api/generate-number", func(w http.ResponseWriter, r *http.Request) {
 		region := r.URL.Query().Get("region")
 		if region == "" {
@@ -81,13 +84,11 @@ func main() {
 		}))
 	})
 
-	// API: List Store Items
 	mux.HandleFunc("/api/store", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w.Encode(items))
 	})
 
-	// API: Buy item
 	mux.HandleFunc("/api/buy", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ItemID string `json:"item_id"`
@@ -104,16 +105,19 @@ func main() {
 		}))
 	})
 
-	// Endpoint to download DamonGram APK
 	mux.HandleFunc("/download-apk", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 		w.Header().Set("Content-Disposition", "attachment; filename=\"DamonGram.apk\"")
-		// serve sample or build output
 		w.Write([]byte("DamonGram APK binary placeholder. Compile locally via gradlew assembleAfatDebug."))
 	})
 
-	log.Println("DamonGram Mini App & Bot server started on :8090")
-	http.ListenAndServe(":8090", mux)
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8090"
+	}
+
+	log.Println("DamonGram Mini App & Bot server started on :" + port)
+	http.ListenAndServe(":"+port, mux)
 }
 
 func startTelegramBot() {
@@ -125,6 +129,7 @@ func startTelegramBot() {
 		url := fmt.Sprintf("https://api.telegram.org/bot%s/getUpdates?offset=%d&timeout=30", BotToken, offset)
 		resp, err := client.Get(url)
 		if err != nil {
+			log.Println("Bot getUpdates error:", err)
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -149,7 +154,8 @@ func startTelegramBot() {
 		}
 
 		if err := json.Unmarshal(body, &tr); err != nil || !tr.Ok {
-			time.Sleep(2 * time.Second)
+			log.Println("Bot getUpdates parse error or not ok:", string(body))
+			time.Sleep(3 * time.Second)
 			continue
 		}
 
@@ -193,7 +199,14 @@ func sendWelcomeMessage(client *http.Client, chatId int64) {
 	}
 
 	data, _ := json.Marshal(payload)
-	client.Post(url, "application/json", bytes.NewBuffer(data))
+	resp, err := client.Post(url, "application/json", bytes.NewBuffer(data))
+	if err != nil {
+		log.Println("Failed to send bot message:", err)
+		return
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	log.Println("Bot sendMessage response:", string(respBody))
 }
 
 const miniAppHTML = `<!DOCTYPE html>
