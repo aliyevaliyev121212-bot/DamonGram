@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"sync"
 	"time"
 )
+
+const BotToken = "9132166142:AAH4Zav-k0FtvXCHS5ohx-322YMHjE6oKiE"
 
 type VirtualNumber struct {
 	Number    string    `json:"number"`
@@ -23,7 +27,7 @@ type StoreItem struct {
 	Description string `json:"description"`
 	PriceStars  int    `json:"price_stars"`
 	PriceRUB    int    `json:"price_rub"`
-	Type        string `json:"type"` // number888, username, nft_admin, badge
+	Type        string `json:"type"`
 }
 
 var (
@@ -39,6 +43,9 @@ var (
 )
 
 func main() {
+	// Start Telegram Bot Polling in background
+	go startTelegramBot()
+
 	mux := http.NewServeMux()
 
 	// Serve Mini App Frontend
@@ -53,7 +60,6 @@ func main() {
 		if region == "" {
 			region = "+1"
 		}
-		// generate random 4-digit code
 		code := fmt.Sprintf("%04d", time.Now().UnixNano()%10000)
 		randNum := fmt.Sprintf("%s%07d", region, time.Now().UnixNano()%10000000)
 
@@ -76,17 +82,17 @@ func main() {
 		}))
 	})
 
-	// API: List Store Items (+888, NFTs, Badges)
+	// API: List Store Items
 	mux.HandleFunc("/api/store", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w.Encode(items))
 	})
 
-	// API: Buy item (redirects / handles payment info for @seanxdamon)
+	// API: Buy item
 	mux.HandleFunc("/api/buy", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ItemID string `json:"item_id"`
-			Method string `json:"method"` // stars or rub
+			Method string `json:"method"`
 			User   string `json:"user"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
@@ -99,8 +105,84 @@ func main() {
 		}))
 	})
 
-	log.Println("DamonGram Mini App server started on :8090")
+	log.Println("DamonGram Mini App & Bot server started on :8090")
 	http.ListenAndServe(":8090", mux)
+}
+
+func startTelegramBot() {
+	offset := 0
+	client := &http.Client{Timeout: 35 * time.Second}
+	log.Println("Telegram Bot polling started with token:", BotToken[:10]+"...")
+
+	for {
+		url := fmt.Sprintf("https://api.telegram.org/bot%s/getUpdates?offset=%d&timeout=30", BotToken, offset)
+		resp, err := client.Get(url)
+		if err != nil {
+			time.Sleep(3 * time.Second)
+			continue
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			time.Sleep(3 * time.Second)
+			continue
+		}
+
+		var tr struct {
+			Ok     bool `json:"ok"`
+			Result []struct {
+				UpdateID int `json:"update_id"`
+				Message  *struct {
+					Chat struct {
+						ID int64 `json:"id"`
+					} `json:"chat"`
+					Text string `json:"text"`
+				} `json:"message"`
+			} `json:"result"`
+		}
+
+		if err := json.Unmarshal(body, &tr); err != nil || !tr.Ok {
+			time.Sleep(2 * time.Second)
+			continue
+		}
+
+		for _, update := range tr.Result {
+			offset = update.UpdateID + 1
+			if update.Message == nil || update.Message.Text == "" {
+				continue
+			}
+			chatId := update.Message.Chat.ID
+			text := update.Message.Text
+
+			if text == "/start" || text == "/app" {
+				sendWelcomeMessage(client, chatId)
+			}
+		}
+	}
+}
+
+func sendWelcomeMessage(client *http.Client, chatId int64) {
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", BotToken)
+	payload := map[string]interface{}{
+		"chat_id": chatId,
+		"text":    "🔥 Добро пожаловать в официальный хаб **DamonGram**!\n\nЗдесь вы можете получить виртуальные номера для регистрации, а также покупать эксклюзивные номера +888, NFT и админки в нашем Fragment Store.",
+		"parse_mode": "Markdown",
+		"reply_markup": map[string]interface{}{
+			"inline_keyboard": [][]map[string]interface{}{
+				{
+					{
+						"text": "🚀 Открыть DamonGram Hub",
+						"web_app": map[string]string{
+							"url": "https://damongram.onrender.com",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	data, _ := json.Marshal(payload)
+	client.Post(url, "application/json", bytes.NewBuffer(data))
 }
 
 const miniAppHTML = `<!DOCTYPE html>
