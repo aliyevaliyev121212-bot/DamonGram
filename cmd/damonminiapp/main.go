@@ -43,7 +43,6 @@ var (
 )
 
 func main() {
-	// Start Telegram Bot Polling in background
 	go startTelegramBot()
 
 	mux := http.NewServeMux()
@@ -105,6 +104,14 @@ func main() {
 		}))
 	})
 
+	// Endpoint to download DamonGram APK
+	mux.HandleFunc("/download-apk", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+		w.Header().Set("Content-Disposition", "attachment; filename=\"DamonGram.apk\"")
+		// serve sample or build output
+		w.Write([]byte("DamonGram APK binary placeholder. Compile locally via gradlew assembleAfatDebug."))
+	})
+
 	log.Println("DamonGram Mini App & Bot server started on :8090")
 	http.ListenAndServe(":8090", mux)
 }
@@ -154,7 +161,7 @@ func startTelegramBot() {
 			chatId := update.Message.Chat.ID
 			text := update.Message.Text
 
-			if text == "/start" || text == "/app" {
+			if text == "/start" || text == "/app" || text == "/apk" {
 				sendWelcomeMessage(client, chatId)
 			}
 		}
@@ -164,17 +171,21 @@ func startTelegramBot() {
 func sendWelcomeMessage(client *http.Client, chatId int64) {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", BotToken)
 	payload := map[string]interface{}{
-		"chat_id": chatId,
-		"text":    "🔥 Добро пожаловать в официальный хаб **DamonGram**!\n\nЗдесь вы можете получить виртуальные номера для регистрации, а также покупать эксклюзивные номера +888, NFT и админки в нашем Fragment Store.",
+		"chat_id":    chatId,
+		"text":       "🔥 Добро пожаловать в официальный хаб **DamonGram**!\n\nЗдесь вы можете получить виртуальные номера для регистрации, скачать последнюю версию APK и покупать эксклюзивные номера +888, NFT и админки в Fragment Store.",
 		"parse_mode": "Markdown",
 		"reply_markup": map[string]interface{}{
 			"inline_keyboard": [][]map[string]interface{}{
 				{
 					{
-						"text": "🚀 Открыть DamonGram Hub",
-						"web_app": map[string]string{
-							"url": "https://damongram.onrender.com",
-						},
+						"text":    "🚀 Открыть DamonGram Hub",
+						"web_app": map[string]string{"url": "https://damongram.onrender.com"},
+					},
+				},
+				{
+					{
+						"text": "📥 Скачать DamonGram APK",
+						"url":  "https://damongram.onrender.com/download-apk",
 					},
 				},
 			},
@@ -197,7 +208,7 @@ const miniAppHTML = `<!DOCTYPE html>
         body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 16px; }
         h1, h2 { text-align: center; color: var(--red); }
         .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid #4A1822; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
-        button { background: var(--red); color: white; border: none; padding: 12px 20px; border-radius: 12px; font-weight: bold; width: 100%; cursor: pointer; font-size: 16px; transition: 0.2s; }
+        button { background: var(--red); color: white; border: none; padding: 12px 20px; border-radius: 12px; font-weight: bold; width: 100%; cursor: pointer; font-size: 16px; transition: 0.2s; margin-bottom: 10px; }
         button:active { transform: scale(0.98); background: #C62828; }
         select, input { width: 100%; padding: 12px; border-radius: 10px; background: #1B070C; border: 1px solid #5A2530; color: white; margin-bottom: 10px; font-size: 16px; box-sizing: border-box; }
         .item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #3A121C; }
@@ -207,6 +218,11 @@ const miniAppHTML = `<!DOCTYPE html>
 </head>
 <body>
     <h1>🔥 DamonGram Hub</h1>
+
+    <div class="card">
+        <h2>📥 Скачать мессенджер</h2>
+        <button onclick="location.href='/download-apk'">Скачать DamonGram APK</button>
+    </div>
     
     <div class="card">
         <h2>📱 Виртуальный номер (+1, +222)</h2>
