@@ -92,17 +92,17 @@ func main() {
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w.Encode(map[string]interface{}{
+		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": true,
 			"number":  randNum,
 			"code":    code,
 			"message": "Use this number to register in DamonGram. Your verification code is " + code,
-		}))
+		})
 	})
 
 	mux.HandleFunc("/api/store", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w.Encode(items))
+		json.NewEncoder(w).Encode(items)
 	})
 
 	mux.HandleFunc("/api/buy", func(w http.ResponseWriter, r *http.Request) {
@@ -114,11 +114,11 @@ func main() {
 		json.NewDecoder(r.Body).Decode(&req)
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w.Encode(map[string]interface{}{
+		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":      true,
 			"payment_link": "https://t.me/seanxdamon?text=Buy%20" + req.ItemID + "%20via%20" + req.Method,
 			"instructions": "Contact @seanxdamon with payment receipt to claim your asset.",
-		}))
+		})
 	})
 
 	mux.HandleFunc("/download-apk", func(w http.ResponseWriter, r *http.Request) {
